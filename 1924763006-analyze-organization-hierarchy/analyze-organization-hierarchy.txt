@@ -1,0 +1,53 @@
+with RECURSIVE Hierarchy as (
+    select 
+    employee_id,
+    employee_name,
+    manager_id,
+    salary,
+    1 as level
+    from Employees
+    where manager_id is Null
+
+    union all
+
+    select 
+    e.employee_id,
+    e.employee_name,
+    e.manager_id,
+    e.salary,
+    h.level + 1 as level
+    from Employees e
+    join Hierarchy h on e.manager_id = h.employee_id
+),
+
+Descendants as (
+    select
+    manager_id as ancestor_id,
+    employee_id as descendant_id,
+    salary
+    from Employees where manager_id IS NOT null
+
+    union all
+
+    select d.ancestor_id,
+    e.employee_id as descendant_id,
+    e.salary
+    from Descendants d
+    join Employees e on e.manager_id = d.descendant_id
+)
+ select
+h.employee_id,
+h.employee_name,
+h.level,
+coalesce(t.team_size, 0) as team_size,
+h.salary + coalesce(t.total_salary, 0) as budget
+from Hierarchy h
+left join(
+    select
+    ancestor_id,
+    count(*) as team_size,
+    sum(salary) as total_salary
+    from Descendants
+    group by ancestor_id
+) t on h.employee_id = t.ancestor_id
+order by h.level asc, budget desc, h.employee_name asc;
